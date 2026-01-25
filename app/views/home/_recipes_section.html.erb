@@ -1,0 +1,37 @@
+<section
+  data-controller="swipe-cards"
+  data-swipe-cards-load-url-value="<%= recipes_path %>"
+  data-swipe-cards-batch-size-value="50"
+>
+  <% if recipes.any? %>
+    <div
+      data-swipe-cards-target="stack"
+      class="relative w-full flex items-start justify-center"
+      data-action="touchstart->swipe-cards#dragStart touchmove->swipe-cards#dragMove touchend->swipe-cards#dragEnd mousedown->swipe-cards#dragStart mousemove->swipe-cards#dragMove mouseup->swipe-cards#dragEnd mouseleave->swipe-cards#dragEnd"
+    >
+      <%= render partial: "recipes/cards", locals: { recipes: recipes } %>
+    </div>
+
+    <div
+      data-swipe-cards-target="emptyState"
+      class="hidden text-center py-12 bg-white rounded-lg shadow-xl border border-blue-200 p-6"
+    >
+      <div class="text-6xl mb-4">🍽️</div>
+      
+      <h3 class="text-xl font-semibold text-gray-800 mb-2">
+        We're gonna starve here!
+      </h3>
+      
+      <p class="text-gray-500 mb-6">
+        Find something else or we dead!
+      </p>
+      
+      <button
+        data-action="click->swipe-cards#reset"
+        class="px-6 py-3 bg-purple-700 hover:bg-purple-800 text-white font-semibold rounded-xl transition-colors"
+      >
+        Start Over
+      </button>
+    </div>
+  <% end %>
+</section>

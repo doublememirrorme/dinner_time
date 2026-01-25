@@ -3,7 +3,7 @@ class RecipeSearch
     @pantry_items = Array(pantry_items).map(&:to_s).reject(&:blank?).uniq
   end
 
-  def call(limit: 50)
+  def call(limit: 50, offset: 0)
     return Recipe.none if @pantry_items.empty?
 
     Recipe
@@ -21,6 +21,7 @@ class RecipeSearch
         matched_count DESC,
         ratings DESC NULLS LAST
       SQL
+      .offset(offset)
       .limit(limit)
   end
 

@@ -1,0 +1,19 @@
+<% if pantry_items.any? %>
+  <div class="flex flex-wrap gap-2">
+    <% pantry_items.each do |ingredient| %>
+      <span
+        class="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-100 text-blue-800 rounded-full text-sm font-medium"
+      >
+        <%= ingredient %>
+        <%= button_to pantry_item_path(ingredient),
+              method: :delete,
+              class: "inline-flex items-center justify-center w-4 h-4 ml-1 text-blue-600 hover:text-blue-900 hover:bg-blue-200 rounded-full transition",
+              form: { class: "inline" } do %>
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        <% end %>
+      </span>
+    <% end %>
+  </div>
+<% end %>
