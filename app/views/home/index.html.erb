@@ -1,0 +1,50 @@
+<h1>Dinner Time</h1>
+
+<section>
+  <h2>Pantry</h2>
+
+  <%= form_with url: pantry_items_path, method: :post, local: true do %>
+    <div>
+      <label for="ingredient">Add ingredient</label><br>
+
+      <input type="text" name="ingredient" id="ingredient" placeholder="e.g. chicken, onion, garlic">
+
+      <button type="submit">Add</button>
+    </div>
+  <% end %>
+
+  <% if @pantry_items.any? %>
+    <ul>
+      <% @pantry_items.each do |ingredient| %>
+        <li>
+          <%= ingredient %>
+          <%= button_to "Remove", pantry_item_path(ingredient), method: :delete, form: { style: "display:inline" } %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p>No ingredients added yet.</p>
+  <% end %>
+</section>
+
+<hr>
+
+<section>
+  <h2>Recipes</h2>
+
+  <% if @recipes.any? %>
+    <ul>
+      <% @recipes.each do |recipe| %>
+        <li>
+          <%= link_to recipe.title, recipe_path(recipe) %>
+          — <%= recipe.matched_count %> match(es)
+          <% if recipe.ratings.present? %>
+            (⭐ <%= recipe.ratings %>)
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p>Add ingredients to see matching recipes.</p>
+  <% end %>
+</section>

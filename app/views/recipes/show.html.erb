@@ -1,0 +1,22 @@
+<p><%= link_to "← Back", root_path %></p>
+
+<h1><%= @recipe.title %></h1>
+
+<% if @recipe.image.present? %>
+  <img src="<%= @recipe.image %>" alt="<%= @recipe.title %>" style="max-width: 480px; height: auto;">
+<% end %>
+
+<p>
+  <% if @recipe.category.present? %><strong>Category:</strong> <%= @recipe.category %><br><% end %>
+  <% if @recipe.cuisine.present? %><strong>Cuisine:</strong> <%= @recipe.cuisine %><br><% end %>
+  <% if @recipe.ratings.present? %><strong>Rating:</strong> <%= @recipe.ratings %><br><% end %>
+  <% if @recipe.prep_time.present? %><strong>Prep:</strong> <%= @recipe.prep_time %> min<br><% end %>
+  <% if @recipe.cook_time.present? %><strong>Cook:</strong> <%= @recipe.cook_time %> min<br><% end %>
+</p>
+
+<h2>Ingredients</h2>
+<ul>
+  <% @ingredients.each do |ri| %>
+    <li><%= ri.raw_text %></li>
+  <% end %>
+</ul>

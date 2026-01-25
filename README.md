@@ -1,20 +1,27 @@
 # Dinner Time
-Dinner time finds recipes you can cook with the ingredients you have at home!
+Dinner Time finds recipes you can cook with the ingredients you have at home.
 
 ## How it works
-- The Allrecipes dataset is imported into a relational model:
-  - `recipes`
-  - `ingredients` (normalized, unique)
-  - `recipe_ingredients` (join table; stores the original `raw_text` line for display)
-- Ingredient lines like `"1 cup all-purpose flour"` are normalized during import so user pantry ingredients match the same canonical tokens.
-- Recipe relevance is computed by ingredient overlap (more matched ingredients = higher rank).
+- Dataset is imported into a relational model:
+  - `recipes` - recipe metadata (title, cook time, ratings, etc.)
+  - `recipe_ingredients` - stores `raw_text` (original line) and `parsed_name` (extracted ingredient name)
+- Ingredient lines like `"1 cup all-purpose flour"` are parsed using [Ingreedy](https://github.com/iancanderson/ingreedy) to extract the ingredient name (`"all-purpose flour"`)
+- Full-text search with PostgreSQL `tsvector` enables stemming (e.g., "tomato" matches "tomatoes")
+- Trigram indexes (`pg_trgm`) support fuzzy matching for typos
+
+### Ranking algorithm
+Recipes are ranked by:
+1. **Can make** - recipes where users have all ingredients appear first
+2. **Missing count** - fewer missing ingredients ranks higher
+3. **Matched count** - more matched ingredients as tie-breaker
+4. **Ratings** - higher rated recipes win final ties
 
 ## Setup (local)
 
 ### Requirements
-- Ruby 3.4.8
-- Rails 8.1.2
-- PostgreSQL (tested with Postgres 18)
+- Ruby 3.4
+- Rails 8.1
+- PostgreSQL 15+ (requires `pg_trgm` extension)
 
 ### Install
 ```bash
@@ -22,20 +29,25 @@ bundle install
 bin/rails db:create db:migrate
 ```
 
-### Import dataset
-Download and unzip:
+### Import dataset into DB
 ```bash
-wget <DATASET_URL>
-gzip -dc recipes-en.json.gz > recipes-en.json
+bin/rails import:recipes[recipes-en.json]
 ```
 
-Import into the database:
+If using zsh use:
 ```bash
 bin/rails 'import:recipes[recipes-en.json]'
+```
+
+To reset and reimport:
+```bash
+bin/rails db:reset && bin/rails import:recipes[recipes-en.json]
 ```
 
 ## Run
 ```bash
 bin/rails server
 ```
+
+Open http://localhost:3000 and start adding pantry items!
 
