@@ -1,11 +1,21 @@
 class RecipeSearch
-  def initialize(pantry_items:)
+  def initialize(pantry_items:, excluded_ids: [])
     @pantry_items = Array(pantry_items).map(&:to_s).reject(&:blank?).uniq
+    @excluded_ids = Array(excluded_ids).map(&:to_i).reject(&:zero?)
   end
 
   def call(limit: 50, offset: 0)
     return Recipe.none if @pantry_items.empty?
 
+    base_query
+      .then { |q| exclude_recipes(q) }
+      .offset(offset)
+      .limit(limit)
+  end
+
+  private
+
+  def base_query
     Recipe
       .joins(:recipe_ingredients)
       .select("recipes.*",
@@ -21,8 +31,12 @@ class RecipeSearch
         matched_count DESC,
         ratings DESC NULLS LAST
       SQL
-      .offset(offset)
-      .limit(limit)
+  end
+
+  def exclude_recipes(query)
+    return query if @excluded_ids.empty?
+
+    query.where.not(id: @excluded_ids)
   end
 
   private
