@@ -1,56 +1,63 @@
 require "json"
+require "ingreedy"
 
 namespace :import do
   desc "Import recipes from json (usage: bin/rails import:recipes[recipes-en.json])"
   task :recipes, [ :path ] => :environment do |_, args|
-    path = validate_file_path(args[:path])
-    reset_database if should_reset?
-    ingredient_cache = load_ingredient_cache
-    data = read_and_parse_json(path)
-    import_recipes(data, ingredient_cache)
-    print_summary
+    importer = RecipeImporter.new(args[:path])
+    importer.call
+  end
+end
+
+class RecipeImporter
+  PROGRESS_INTERVAL = 500
+
+  def initialize(path)
+    @path = path || "recipes-en.json"
+    @parse_failures = 0
   end
 
-  def validate_file_path(path)
-    file_path = path || "recipes-en.json"
-    raise "File not found: #{file_path}" unless File.exist?(file_path)
-    file_path
+  def call
+    validate_file!
+    reset_if_requested
+    import_all_recipes
+    report_results
   end
 
-  def should_reset?
-    ENV["RESET"] == "1"
+  private
+
+  attr_reader :path
+  attr_accessor :parse_failures
+
+  def validate_file!
+    raise "File not found: #{path}" unless File.exist?(path)
   end
 
-  def reset_database
+  def reset_if_requested
+    return unless ENV["RESET"] == "1"
+
     RecipeIngredient.delete_all
-    Ingredient.delete_all
     Recipe.delete_all
   end
 
-  def load_ingredient_cache
-    Ingredient.pluck(:name, :id).to_h
-  end
+  def import_all_recipes
+    puts "Importing #{recipes_data.size} recipes..."
 
-  def read_and_parse_json(path)
-    puts "Reading #{path}..."
-    JSON.parse(File.read(path))
-  end
-
-  def import_recipes(data, ingredient_cache)
-    puts "Importing #{data.size} recipes..."
     ActiveRecord::Base.transaction do
-      data.each_with_index do |row, idx|
-        import_single_recipe(row, ingredient_cache)
-        log_progress(idx + 1, data.size)
+      recipes_data.each_with_index do |row, idx|
+        import_recipe(row)
+        report_progress(idx)
       end
     end
   end
 
-  def import_single_recipe(row, ingredient_cache)
+  def recipes_data
+    @recipes_data ||= JSON.parse(File.read(path))
+  end
+
+  def import_recipe(row)
     recipe = create_recipe(row)
-    normalized = normalize_ingredients(row["ingredients"])
-    ensure_ingredients_exist(normalized, ingredient_cache)
-    create_recipe_ingredients(recipe, normalized, ingredient_cache)
+    create_ingredients(recipe, row["ingredients"])
   end
 
   def create_recipe(row)
@@ -66,76 +73,45 @@ namespace :import do
     )
   end
 
+  def create_ingredients(recipe, raw_ingredients)
+    ingredients = normalize_ingredients(raw_ingredients)
+    return if ingredients.empty?
+
+    records = ingredients.map { |text| build_ingredient_record(recipe, text) }
+    RecipeIngredient.insert_all(records)
+  end
+
   def normalize_ingredients(raw_ingredients)
     Array(raw_ingredients)
-      .map { |text| [ text, IngredientNormalizer.call(text) ] }
-      .reject { |_, normalized| normalized.blank? }
-      .uniq { |_, normalized| normalized }
-  end
-
-  def ensure_ingredients_exist(normalized, ingredient_cache)
-    missing_names = find_missing_ingredients(normalized, ingredient_cache)
-    return if missing_names.empty?
-
-    create_missing_ingredients(missing_names)
-    update_cache_with_new_ingredients(missing_names, ingredient_cache)
-  end
-
-  def find_missing_ingredients(normalized, ingredient_cache)
-    normalized
-      .map(&:last)
+      .map(&:to_s)
+      .map(&:strip)
+      .reject(&:blank?)
       .uniq
-      .reject { |name| ingredient_cache.key?(name) }
   end
 
-  def create_missing_ingredients(missing_names)
-    Ingredient.insert_all(
-      missing_names.map { |name| ingredient_attributes(name) },
-      unique_by: :index_ingredients_on_name
-    )
+  def build_ingredient_record(recipe, text)
+    parsed = parse_ingredient(text)
+    self.parse_failures += 1 if parsed.nil?
+
+    { recipe_id: recipe.id, raw_text: text, parsed_name: parsed }
   end
 
-  def ingredient_attributes(name)
-    {
-      name: name,
-      created_at: Time.current,
-      updated_at: Time.current
-    }
+  def parse_ingredient(text)
+    result = Ingreedy.parse(text)
+    result.ingredient&.strip&.downcase.presence
+  rescue Ingreedy::ParseFailed
+    nil
   end
 
-  def update_cache_with_new_ingredients(missing_names, ingredient_cache)
-    Ingredient
-      .where(name: missing_names)
-      .pluck(:name, :id)
-      .each { |name, id| ingredient_cache[name] = id }
+  def report_progress(idx)
+    count = idx + 1
+    return unless (count % PROGRESS_INTERVAL).zero?
+
+    puts "Imported #{count}/#{recipes_data.size}"
   end
 
-  def create_recipe_ingredients(recipe, normalized, ingredient_cache)
-    joins = build_recipe_ingredient_joins(recipe, normalized, ingredient_cache)
-    RecipeIngredient.insert_all(
-      joins,
-      unique_by: :index_recipe_ingredients_on_recipe_id_and_ingredient_id
-    )
-  end
-
-  def build_recipe_ingredient_joins(recipe, normalized, ingredient_cache)
-    normalized.map do |raw_text, name|
-      {
-        recipe_id: recipe.id,
-        ingredient_id: ingredient_cache.fetch(name),
-        raw_text: raw_text,
-        created_at: Time.current,
-        updated_at: Time.current
-      }
-    end
-  end
-
-  def log_progress(current, total)
-    puts "Imported #{current}/#{total}" if (current % 500).zero?
-  end
-
-  def print_summary
-    puts "Done."
-    puts "Recipes: #{Recipe.count}, Ingredients: #{Ingredient.count}, Joins: #{RecipeIngredient.count}"
+  def report_results
+    puts "Done. Recipes: #{Recipe.count}, Ingredients: #{RecipeIngredient.count}"
+    puts "Parse failures: #{parse_failures} (will fall back to raw_text for search)"
   end
 end

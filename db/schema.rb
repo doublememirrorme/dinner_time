@@ -10,27 +10,24 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_01_25_151630) do
+ActiveRecord::Schema[8.1].define(version: 2026_01_25_204319) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
-
-  create_table "ingredients", force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.citext "name", null: false
-    t.datetime "updated_at", null: false
-    t.index ["name"], name: "index_ingredients_on_name", unique: true
-  end
+  enable_extension "pg_trgm"
 
   create_table "recipe_ingredients", force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.bigint "ingredient_id", null: false
+    t.string "parsed_name"
     t.string "raw_text"
     t.bigint "recipe_id", null: false
+    t.virtual "searchable", type: :tsvector, as: "to_tsvector('english'::regconfig, (COALESCE(parsed_name, raw_text, ''::character varying))::text)", stored: true
     t.datetime "updated_at", null: false
-    t.index ["ingredient_id"], name: "index_recipe_ingredients_on_ingredient_id"
-    t.index ["recipe_id", "ingredient_id"], name: "index_recipe_ingredients_on_recipe_id_and_ingredient_id", unique: true
+    t.index ["parsed_name"], name: "index_recipe_ingredients_on_parsed_name", opclass: :gin_trgm_ops, using: :gin
+    t.index ["raw_text"], name: "index_recipe_ingredients_on_raw_text_trgm", opclass: :gin_trgm_ops, using: :gin
+    t.index ["recipe_id", "raw_text"], name: "index_recipe_ingredients_on_recipe_id_and_raw_text", unique: true
     t.index ["recipe_id"], name: "index_recipe_ingredients_on_recipe_id"
+    t.index ["searchable"], name: "index_recipe_ingredients_on_searchable", using: :gin
   end
 
   create_table "recipes", force: :cascade do |t|
@@ -46,6 +43,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_01_25_151630) do
     t.datetime "updated_at", null: false
   end
 
-  add_foreign_key "recipe_ingredients", "ingredients"
   add_foreign_key "recipe_ingredients", "recipes"
 end

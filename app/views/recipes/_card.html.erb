@@ -1,0 +1,70 @@
+<div
+  data-swipe-cards-target="card"
+  class="absolute w-full bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-xl border border-gray-200 overflow-hidden cursor-grab active:cursor-grabbing select-none transition-all duration-300"
+  style="display: none;"
+>
+  <div class="bg-gradient-to-r from-blue-500 to-purple-600 p-4 text-white">
+    <div class="flex justify-between items-start">
+      <span class="text-xs font-medium bg-white/20 px-2 py-1 rounded-full">
+        <%= recipe.matched_count %> ingredient<%= recipe.matched_count == 1 ? '' : 's' %> matched
+      </span>
+      <button
+          data-action="click->swipe-cards#swipeLeft"
+          class="flex w-7 h-7 items-center justify-center bg-white/20 hover:bg-red-500 rounded-full transition-colors"
+          title="Nope"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="p-5 max-h-80 overflow-y-auto">
+    <div class="flex justify-between items-start gap-2 mb-2">
+      <h3 class="text-xl font-bold text-gray-900">
+        <%= recipe.title %>
+      </h3>
+      <% if recipe.ratings.present? %>
+        <span class="text-sm font-bold text-gray-900 whitespace-nowrap flex items-center gap-1">
+          <svg class="w-4 h-4 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+          </svg>
+          <%= recipe.ratings %>
+        </span>
+      <% end %>
+    </div>
+
+    <div class="flex flex-wrap gap-2 text-xs text-gray-600 mb-3">
+      <% if recipe.category.present? %>
+        <span class="px-2 py-1 bg-gray-100 rounded-full">
+          <%= recipe.category %>
+        </span>
+      <% end %>
+      <% if recipe.prep_time.present? %>
+        <span class="px-2 py-1 bg-blue-50 text-blue-700 rounded-full">
+          <%= recipe.prep_time %> min
+        </span>
+      <% end %>
+      <% if recipe.cook_time.present? %>
+        <span class="px-2 py-1 bg-orange-50 text-orange-700 rounded-full">
+          <%= recipe.cook_time %> min
+        </span>
+      <% end %>
+    </div>
+
+    <% if recipe.recipe_ingredients.any? %>
+      <div>
+        <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Ingredients</p>
+        <ul class="space-y-1">
+          <% recipe.recipe_ingredients.each do |ri| %>
+            <li class="text-sm text-gray-700 flex items-start gap-2">
+              <span class="text-green-500 mt-0.5">•</span>
+              <span><%= ri.raw_text %></span>
+            </li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+  </div>
+</div>

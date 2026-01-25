@@ -2,10 +2,10 @@
 
 one:
   recipe: one
-  ingredient: one
-  raw_text: MyString
+  raw_text: 2 pounds chicken breast, boneless
+  parsed_name: chicken breast, boneless
 
 two:
   recipe: two
-  ingredient: two
-  raw_text: MyString
+  raw_text: 2 tablespoons olive oil
+  parsed_name: olive oil
