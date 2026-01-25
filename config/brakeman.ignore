@@ -1,0 +1,10 @@
+{
+  "ignored_warnings": [
+    {
+      "fingerprint": "eb4620f263831854ad6d28cbf15b62caa17b2878cb4ca6a262147c17b1944ef5",
+      "note": "False positive: match_condition uses sanitize_sql_array to properly escape all user input"
+    }
+  ],
+  "updated": "2026-01-26",
+  "brakeman_version": "7.1.2"
+}
