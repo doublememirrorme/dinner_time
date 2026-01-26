@@ -1,6 +1,10 @@
 # Dinner Time
 Dinner Time finds recipes you can cook with the ingredients you have at home.
 
+## User Stories
+- As a user, I can enter the ingredients I have at home so that the app can find recipes I can cook right now.
+- As a user, I can check recipes ingredient list so that I can confirm I have what I need before cooking.
+
 ## How it works
 - Dataset is imported into a relational model:
   - `recipes` - recipe metadata (title, cook time, ratings, etc.)

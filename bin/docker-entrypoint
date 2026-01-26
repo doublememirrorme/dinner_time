@@ -3,6 +3,12 @@
 # If running the rails server then create or migrate existing database
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   ./bin/rails db:prepare
+
+  RECIPE_COUNT=$(./bin/rails runner "puts Recipe.count" 2>/dev/null || echo "0")
+  if [ "$RECIPE_COUNT" = "0" ]; then
+    echo "No recipes found. Importing from recipes-en.json..."
+    ./bin/rails import:recipes
+  fi
 fi
 
 exec "${@}"
