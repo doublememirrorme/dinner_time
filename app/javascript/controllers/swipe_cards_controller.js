@@ -9,6 +9,8 @@ const STACK_POSITIONS = {
 const TRANSITION = "transform 0.15s ease, opacity 0.15s ease, filter 0.15s ease"
 const SWIPE_THRESHOLD = 100
 const PREFETCH_THRESHOLD = 10
+const STORAGE_KEY = "dismissedRecipes"
+const DISMISSAL_DURATION_MS = 24 * 60 * 60 * 1000
 
 export default class extends Controller {
   static targets = ["card", "stack", "emptyState"]
@@ -16,6 +18,8 @@ export default class extends Controller {
 
   connect() {
     this.initializeState()
+    this.cleanExpiredDismissals()
+    this.hideDismissedCards()
     this.restorePosition()
     this.updateCards()
   }
@@ -25,27 +29,75 @@ export default class extends Controller {
     this.currentX = 0
     this.isDragging = false
     this.isLoading = false
-    this.loadedCount = this.cardTargets.length
+    this.loadedCount = this.visibleCardTargets.length
     this.hasMore = this.cardTargets.length >= this.batchSizeValue
   }
 
+  get dismissedRecipes() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}
+    } catch {
+      return {}
+    }
+  }
+
+  set dismissedRecipes(value) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
+  }
+
+  dismissRecipe(recipeId) {
+    const dismissed = this.dismissedRecipes
+    dismissed[recipeId] = Date.now()
+    this.dismissedRecipes = dismissed
+  }
+
+  isRecipeDismissed(recipeId) {
+    const dismissed = this.dismissedRecipes
+    const dismissedAt = dismissed[recipeId]
+    if (!dismissedAt) return false
+
+    const isExpired = Date.now() - dismissedAt > DISMISSAL_DURATION_MS
+    return !isExpired
+  }
+
+  cleanExpiredDismissals() {
+    const dismissed = this.dismissedRecipes
+    const now = Date.now()
+    const cleaned = {}
+
+    for (const [id, timestamp] of Object.entries(dismissed)) {
+      if (now - timestamp <= DISMISSAL_DURATION_MS) {
+        cleaned[id] = timestamp
+      }
+    }
+
+    this.dismissedRecipes = cleaned
+  }
+
+  clearAllDismissals() {
+    localStorage.removeItem(STORAGE_KEY)
+  }
+
+  get dismissedRecipeIds() {
+    return Object.keys(this.dismissedRecipes)
+  }
+
+  hideDismissedCards() {
+    this.cardTargets.forEach(card => {
+      const recipeId = card.dataset.recipeId
+      if (this.isRecipeDismissed(recipeId)) {
+        card.dataset.dismissed = "true"
+        card.style.display = "none"
+      }
+    })
+  }
+
+  get visibleCardTargets() {
+    return this.cardTargets.filter(card => card.dataset.dismissed !== "true")
+  }
+
   restorePosition() {
-    const saved = this.savedRecipeIndex
-    const max = Math.max(0, this.cardTargets.length - 1)
-    this.currentIndex = Math.min(saved, max)
-  }
-
-  get savedRecipeIndex() {
-    const params = new URLSearchParams(window.location.search)
-    return parseInt(params.get("recipe") || "0", 10)
-  }
-
-  updateUrl() {
-    const url = new URL(window.location)
-    this.currentIndex > 0
-      ? url.searchParams.set("recipe", this.currentIndex.toString())
-      : url.searchParams.delete("recipe")
-    window.history.replaceState({}, "", url)
+    this.currentIndex = 0
   }
 
   updateCards() {
@@ -56,16 +108,18 @@ export default class extends Controller {
       return
     }
 
-    this.cardTargets.forEach((card, index) => this.positionCard(card, index))
+    const visibleCards = this.visibleCardTargets
+    visibleCards.forEach((card, index) => this.positionCard(card, index, visibleCards))
   }
 
   get isStackExhausted() {
-    const isEmpty = this.cardTargets.length === 0
-    const isComplete = this.currentIndex >= this.cardTargets.length
+    const visibleCards = this.visibleCardTargets
+    const isEmpty = visibleCards.length === 0
+    const isComplete = this.currentIndex >= visibleCards.length
     return (isEmpty || isComplete) && !this.isLoading
   }
 
-  positionCard(card, index) {
+  positionCard(card, index, visibleCards) {
     const depth = index - this.currentIndex
     depth < 0 ? this.hideCard(card) : this.showCardAtDepth(card, depth)
   }
@@ -122,6 +176,11 @@ export default class extends Controller {
     const url = new URL(this.loadUrlValue, window.location.origin)
     url.searchParams.set("offset", this.loadedCount.toString())
 
+    const excludedIds = this.dismissedRecipeIds
+    if (excludedIds.length > 0) {
+      url.searchParams.set("excluded_ids", excludedIds.join(","))
+    }
+
     const response = await fetch(url, {
       headers: { "Accept": "text/html", "X-Requested-With": "XMLHttpRequest" }
     })
@@ -133,10 +192,11 @@ export default class extends Controller {
 
   appendCards(html) {
     this.stackTarget.insertAdjacentHTML("beforeend", html)
-    const added = this.cardTargets.length - this.loadedCount
+    this.hideDismissedCards()
+    const added = this.visibleCardTargets.length - this.loadedCount
 
     if (added < this.batchSizeValue) this.markExhausted()
-    this.loadedCount = this.cardTargets.length
+    this.loadedCount = this.visibleCardTargets.length
     this.updateCards()
   }
 
@@ -146,21 +206,22 @@ export default class extends Controller {
 
   dragStart(event) {
     if (this.isInteractiveElement(event.target)) return
-    if (this.currentIndex >= this.cardTargets.length) return
+    const visibleCards = this.visibleCardTargets
+    if (this.currentIndex >= visibleCards.length) return
 
-    this.beginDrag(event)
+    this.beginDrag(event, visibleCards)
   }
 
   isInteractiveElement(target) {
     return target.closest("button") || target.closest("a")
   }
 
-  beginDrag(event) {
+  beginDrag(event, visibleCards) {
     this.isDragging = true
     this.hasMoved = false
     this.startX = this.clientX(event)
     this.currentX = this.startX
-    this.currentCard = this.cardTargets[this.currentIndex]
+    this.currentCard = visibleCards[this.currentIndex]
   }
 
   dragMove(event) {
@@ -230,34 +291,78 @@ export default class extends Controller {
 
   swipeLeft() {
     if (this.noCardsRemaining) return
-    this.prepareSwipeAnimation()
-    this.swipeAway()
+    this.animateSwipe(-1)
   }
 
   swipeRight() {
     if (this.noCardsRemaining) return
-    this.prepareSwipeAnimation()
-    this.swipeAway()
+    this.animateSwipe(1)
   }
 
-  prepareSwipeAnimation() {
-    this.cardTargets[this.currentIndex].style.transition = TRANSITION
+  animateSwipe(direction) {
+    const visibleCards = this.visibleCardTargets
+    const card = visibleCards[this.currentIndex]
+    
+    this.dismissCard(card)
+    
+    const flyOutDistance = window.innerWidth
+    const rotation = direction * 30
+    
+    card.style.transition = "transform 0.3s ease-out, opacity 0.3s ease-out"
+    card.style.transform = `translateX(${direction * flyOutDistance}px) rotate(${rotation}deg)`
+    card.style.opacity = "0"
+    
+    setTimeout(() => {
+      card.style.display = "none"
+      card.style.opacity = ""
+      card.style.transform = ""
+    }, 300)
   }
 
   swipeAway() {
-    this.cardTargets[this.currentIndex].style.display = "none"
-    this.currentIndex++
-    this.updateUrl()
+    const visibleCards = this.visibleCardTargets
+    const card = visibleCards[this.currentIndex]
+    
+    const direction = this.dragDelta >= 0 ? 1 : -1
+    
+    this.dismissCard(card)
+    
+    const flyOutDistance = window.innerWidth
+    const rotation = direction * 30
+    
+    card.style.transition = "transform 0.3s ease-out, opacity 0.3s ease-out"
+    card.style.transform = `translateX(${direction * flyOutDistance}px) rotate(${rotation}deg)`
+    card.style.opacity = "0"
+    
+    setTimeout(() => {
+      card.style.display = "none"
+      card.style.opacity = ""
+      card.style.transform = ""
+    }, 300)
+  }
+
+  dismissCard(card) {
+    const recipeId = card.dataset.recipeId
+    if (recipeId) {
+      this.dismissRecipe(recipeId)
+    }
+
+    card.dataset.dismissed = "true"
     this.updateCards()
   }
 
   get noCardsRemaining() {
-    return this.currentIndex >= this.cardTargets.length
+    return this.currentIndex >= this.visibleCardTargets.length
   }
 
   reset() {
+    this.clearAllDismissals()
+
+    this.cardTargets.forEach(card => {
+      delete card.dataset.dismissed
+    })
+
     this.currentIndex = 0
-    this.updateUrl()
     this.revealStack()
     this.resetWithoutAnimation()
   }
@@ -278,6 +383,6 @@ export default class extends Controller {
   }
 
   get remainingCount() {
-    return this.cardTargets.length - this.currentIndex
+    return this.visibleCardTargets.length - this.currentIndex
   }
 }
