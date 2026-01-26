@@ -21,3 +21,5 @@ services:
         value: production
       - key: PORT
         value: "10000"
+      - key: ADMIN_TOKEN
+        generateValue: true

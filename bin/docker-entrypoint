@@ -5,16 +5,6 @@
 if [[ "$*" == *"server"* ]]; then
   echo "Preparing database..."
   ./bin/rails db:prepare
-
-  # Import recipes in background if database is empty (first deploy)
-  # This allows the server to start immediately while import runs
-  RECIPE_COUNT=$(./bin/rails runner "puts Recipe.count" 2>/dev/null || echo "0")
-  if [ "$RECIPE_COUNT" = "0" ]; then
-    echo "No recipes found, starting background import..."
-    ./bin/rails import:recipes &
-  else
-    echo "Database already has $RECIPE_COUNT recipes, skipping import."
-  fi
 fi
 
 exec "${@}"
