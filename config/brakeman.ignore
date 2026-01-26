@@ -1,7 +1,7 @@
 {
   "ignored_warnings": [
     {
-      "fingerprint": "eb4620f263831854ad6d28cbf15b62caa17b2878cb4ca6a262147c17b1944ef5",
+      "fingerprint": "ec08ff38744676f9f57e6ca5f9c4e9e8ab873d7949141c6be4e924d3d18d5458",
       "note": "False positive: match_condition uses sanitize_sql_array to properly escape all user input"
     }
   ],
